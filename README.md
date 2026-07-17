@@ -99,9 +99,15 @@ Le job E2E installe Chrome et Firefox, démarre la plateforme en tâche de fond 
 
 ## Tests instables
 
-Un seul test porte `@pytest.mark.flaky(reruns=2)` : `test_un_login_valide_conduit_au_tableau_de_bord`. Il échoue de façon intermittente **sur Firefox et uniquement en parallèle** (`-n auto` lance un worker par cœur, donc autant de navigateurs concurrents), avec `NoSuchWindowException`.
+**Aucun test n'est actuellement marqué `@pytest.mark.flaky`**, et c'est un choix assumé.
 
-Le diagnostic a été fait avant d'ajouter le rerun : le test passe systématiquement en séquentiel, il n'utilise que des attentes explicites (aucun `time.sleep` dans le projet) et ne partage aucun état avec les autres — chaque test a son propre driver et le serveur est sans état. La cause est la contention de ressources du poste, pas un défaut de synchronisation. Le rerun est donc un **filet de sécurité documenté**, appliqué à ce seul test et non à la suite entière, qui masquerait de vrais bugs.
+La suite a d'abord montré des échecs intermittents en parallèle. La tentation était d'ajouter un rerun ; l'instabilité venait en réalité d'un **vrai bug**, que le pipeline CI a révélé et que la machine de développement masquait.
+
+`LoginPage.login()` lisait `driver.current_url` immédiatement après le clic sur le bouton de connexion, sans attendre la redirection. En local, la navigation était terminée avant la lecture. Sur le runner CI, avec quatre workers concurrents, elle ne l'était pas : l'URL valait encore `/login` et un login valide était pris pour un échec. Corrigé par une attente explicite de l'un des deux états stables possibles — la redirection vers `/dashboard`, ou l'apparition du message d'erreur.
+
+Depuis cette correction, la suite passe en parallèle sans aucun filet de rattrapage (vérifié sur plusieurs exécutions consécutives). `pytest-rerunfailures` reste dans les dépendances, mais n'est appliqué à aucun test : un rerun masquerait la prochaine race condition au lieu de la révéler. Il ne sera ajouté que face à une instabilité réellement diagnostiquée et non corrigeable, avec la raison documentée à côté du marqueur.
+
+La stabilité repose sur trois choix, pas sur des reruns : des **attentes explicites** partout (aucun `time.sleep` dans le projet), **aucun état partagé** entre tests (un driver par test, serveur sans état, emails suffixés d'un uuid), et un **ordre d'exécution aléatoire** (pytest-randomly) qui fait tomber toute dépendance cachée entre tests.
 
 ## Structure du projet
 

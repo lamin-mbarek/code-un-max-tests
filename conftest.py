@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from faker import Faker
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options as ChromeOptions
+from selenium.webdriver.firefox.options import Options as FirefoxOptions
 
 from app.inscription import supprimer_compte
 from pages import DashboardPage, LoginPage
@@ -28,28 +29,59 @@ def _headless_actif() -> bool:
     return os.getenv("HEADLESS", "1").strip().lower() not in {"0", "false", "no"}
 
 
+def _navigateurs_demandes() -> list[str]:
+    """Navigateurs sur lesquels jouer chaque parcours.
+
+    Par defaut Chrome et Firefox. BROWSER=chrome permet de n'en cibler qu'un
+    pour deboguer sans attendre la suite complete.
+    """
+    return [nom.strip().lower() for nom in os.getenv("BROWSER", "chrome,firefox").split(",") if nom.strip()]
+
+
+def _demarrer_navigateur(nom: str):
+    """Instancie le driver correspondant. Selenium Manager telecharge le driver."""
+    headless = _headless_actif()
+
+    if nom == "chrome":
+        options = ChromeOptions()
+        if headless:
+            options.add_argument("--headless=new")
+        options.add_argument("--window-size=1920,1080")
+        options.add_argument("--no-sandbox")
+        options.add_argument("--disable-gpu")
+        return webdriver.Chrome(options=options)
+
+    if nom == "firefox":
+        options = FirefoxOptions()
+        if headless:
+            options.add_argument("-headless")
+        options.add_argument("--width=1920")
+        options.add_argument("--height=1080")
+        return webdriver.Firefox(options=options)
+
+    raise ValueError(f"Navigateur non supporte : {nom!r} (attendu : chrome ou firefox)")
+
+
 @pytest.fixture(scope="session")
 def base_url() -> str:
     """URL de la plateforme sous test, surchargeable par la CI."""
     return os.getenv("BASE_URL", "http://localhost:8000")
 
 
-@pytest.fixture
-def driver():
-    """Fournit un navigateur Chrome et garantit sa fermeture, meme si le test echoue."""
-    options = ChromeOptions()
-    if _headless_actif():
-        options.add_argument("--headless=new")
-    options.add_argument("--window-size=1920,1080")
-    options.add_argument("--no-sandbox")
-    options.add_argument("--disable-gpu")
+@pytest.fixture(params=_navigateurs_demandes())
+def driver(request):
+    """Fournit un navigateur et garantit sa fermeture, meme si le test echoue.
 
-    navigateur = webdriver.Chrome(options=options)
+    Fixture parametree : chaque test qui la consomme est joue une fois par
+    navigateur, avec un nom de test distinct ([chrome] / [firefox]). Les tests
+    n'ont pas une ligne a changer pour devenir cross-browser.
+    """
+    navigateur = _demarrer_navigateur(request.param)
     try:
         yield navigateur
     finally:
         # Dans la fixture et non dans le test : sinon un test qui echoue
-        # laisse un processus Chrome ouvert derriere lui.
+        # laisse un processus navigateur ouvert derriere lui.
         navigateur.quit()
 
 

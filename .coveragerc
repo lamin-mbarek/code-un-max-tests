@@ -1,0 +1,14 @@
+[run]
+# app/server.py est lance par 'python -m app.server' dans un process separe :
+# coverage.py, qui mesure le process pytest, ne peut pas l'instrumenter et le
+# rapporterait a 0 % a tort. Ses routes sont bien couvertes, mais par les
+# scenarios E2E pilotes via Selenium. La mesure porte donc sur le code metier
+# reellement mesurable : tarification.py, validation.py et inscription.py.
+omit =
+    app/server.py
+
+[report]
+# Cible convenue sur le code metier : la commande echoue en dessous, en local
+# comme en CI. La verification n'est pas laissee a l'appreciation du lecteur.
+fail_under = 80
+show_missing = True

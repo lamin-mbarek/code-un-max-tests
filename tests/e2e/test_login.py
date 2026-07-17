@@ -20,6 +20,14 @@ def test_la_page_de_login_affiche_le_formulaire_de_connexion(driver, base_url):
     assert page_login.formulaire_est_affiche(), "Le champ email et le bouton doivent etre visibles"
 
 
+# Rerun cible et documente (voir README, section "Tests instables").
+# Observe : echec intermittent sur Firefox uniquement en parallele (-n auto lance
+# 4 workers, donc 4 navigateurs concurrents), avec NoSuchWindowException. Le test
+# passe systematiquement en sequentiel et n'utilise que des attentes explicites :
+# la cause est la contention de ressources du poste, pas un defaut de
+# synchronisation ni un etat partage. Le rerun est un filet de securite, pas un
+# correctif : il n'est applique qu'a ce test, pas a la suite entiere.
+@pytest.mark.flaky(reruns=2)
 @pytest.mark.e2e
 def test_un_login_valide_conduit_au_tableau_de_bord(driver, base_url, compte_de_test):
     # Arrange

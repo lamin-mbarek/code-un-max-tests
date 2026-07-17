@@ -32,6 +32,12 @@ def test_email_bien_forme_est_accepte(adresse):
         ("@codeunmax.fr", "la partie locale est vide"),
         ("eleve@", "le domaine est vide"),
         ("", "l'adresse est vide"),
+        (".eleve@codeunmax.fr", "la partie locale commence par un point"),
+        ("eleve.@codeunmax.fr", "la partie locale finit par un point"),
+        ("eleve@.codeunmax.fr", "le domaine commence par un point"),
+        ("eleve@codeunmax.fr.", "le domaine finit par un point"),
+        ("eleve..nom@codeunmax.fr", "la partie locale a deux points consecutifs"),
+        ("eleve@codeunmax..fr", "le domaine a deux points consecutifs"),
     ],
 )
 def test_email_mal_forme_est_refuse(adresse, raison):

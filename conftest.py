@@ -140,8 +140,11 @@ def session_connectee(driver, base_url, compte_de_test) -> DashboardPage:
     if not isinstance(page, DashboardPage):
         # Echec du login prealable : on le signale explicitement plutot que de
         # laisser le test consommateur echouer sur un symptome trompeur.
+        # On lit le message sans attente : sinon, quand il n'y a pas d'erreur
+        # affichee, la lecture leve un TimeoutException qui masque la vraie cause.
         pytest.fail(
-            f"Le login prealable a echoue pour {email!r} : "
-            f"{page_login.message_erreur()!r}"
+            f"Le login prealable a echoue pour {email!r}. "
+            f"Message affiche : {page_login.message_erreur_eventuel()!r}, "
+            f"URL courante : {driver.current_url!r}"
         )
     return page

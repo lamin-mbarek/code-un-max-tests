@@ -5,15 +5,22 @@ n'ait besoin de connaitre une URL ou un identifiant en dur.
 """
 
 import os
+import uuid
 
 import pytest
 from dotenv import load_dotenv
+from faker import Faker
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options as ChromeOptions
 
+from app.inscription import supprimer_compte
 from pages import DashboardPage, LoginPage
 
 load_dotenv()
+
+# Graine fixe : deux executions de la suite generent les memes noms, ce qui rend
+# un echec reproductible. L'unicite des emails est assuree separement par un uuid.
+GRAINE_FAKER = 20260717
 
 
 def _headless_actif() -> bool:
@@ -44,6 +51,38 @@ def driver():
         # Dans la fixture et non dans le test : sinon un test qui echoue
         # laisse un processus Chrome ouvert derriere lui.
         navigateur.quit()
+
+
+@pytest.fixture
+def donnees_apprenant() -> dict[str, str]:
+    """Genere un apprenant francais, sans aucun effet de bord.
+
+    Scope function : chaque test repart d'un apprenant neuf.
+    Utilisee par les tests unitaires et mockes, qui ne doivent toucher ni le
+    reseau ni la base.
+    """
+    fake = Faker("fr_FR")
+    Faker.seed(GRAINE_FAKER)
+
+    # L'uuid evite l'erreur 'email deja utilise' quand la suite est relancee
+    # deux fois de suite, ou quand xdist execute plusieurs tests en parallele.
+    email = f"{fake.user_name()}.{uuid.uuid4().hex[:8]}@codeunmax.fr"
+    return {
+        "nom": fake.name(),
+        "email": email,
+        "mot_de_passe": fake.password(length=12),
+    }
+
+
+@pytest.fixture
+def apprenant(donnees_apprenant) -> dict[str, str]:
+    """Apprenant destine aux parcours E2E, avec nettoyage du compte apres le test.
+
+    Le teardown (apres le yield) supprime le compte cree pour qu'un test ne
+    pollue pas le suivant.
+    """
+    yield donnees_apprenant
+    supprimer_compte(donnees_apprenant["email"])
 
 
 @pytest.fixture

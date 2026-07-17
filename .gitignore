@@ -1,0 +1,19 @@
+# Environnement virtuel
+.venv/
+
+# Secrets et configuration locale (documentee dans .env.example)
+.env
+
+# Caches Python
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Caches des outils
+.pytest_cache/
+.ruff_cache/
+
+# Rapport de couverture (regenerable : voir README)
+.coverage
+.coverage.*
+htmlcov/

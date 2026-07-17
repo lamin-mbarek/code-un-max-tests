@@ -1,0 +1,13 @@
+flask
+requests
+pytest
+selenium
+faker
+responses
+python-dotenv
+pytest-html
+pytest-cov
+pytest-xdist
+pytest-randomly
+pytest-rerunfailures
+ruff

@@ -11,6 +11,8 @@ from dotenv import load_dotenv
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options as ChromeOptions
 
+from pages import DashboardPage, LoginPage
+
 load_dotenv()
 
 
@@ -42,3 +44,33 @@ def driver():
         # Dans la fixture et non dans le test : sinon un test qui echoue
         # laisse un processus Chrome ouvert derriere lui.
         navigateur.quit()
+
+
+@pytest.fixture
+def compte_de_test() -> tuple[str, str]:
+    """Identifiants du compte de service, definis en un seul endroit (.env)."""
+    return (
+        os.getenv("TEST_EMAIL", "eleve.test@codeunmax.fr"),
+        os.getenv("TEST_PASSWORD", "Test1234!"),
+    )
+
+
+@pytest.fixture
+def session_connectee(driver, base_url, compte_de_test) -> DashboardPage:
+    """Livre un DashboardPage deja authentifie.
+
+    Les tests qui partent du tableau de bord (catalogue, inscription,
+    deconnexion) consomment cette fixture au lieu de rejouer le login.
+    """
+    email, mot_de_passe = compte_de_test
+    page_login = LoginPage(driver, base_url).ouvrir()
+    page = page_login.login(email, mot_de_passe)
+
+    if not isinstance(page, DashboardPage):
+        # Echec du login prealable : on le signale explicitement plutot que de
+        # laisser le test consommateur echouer sur un symptome trompeur.
+        pytest.fail(
+            f"Le login prealable a echoue pour {email!r} : "
+            f"{page_login.message_erreur()!r}"
+        )
+    return page
